@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "todo-chat-bot.fullname" . }}-test-backend"
+  labels:
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "todo-chat-bot.fullname" . }}-backend:{{ .Values.backend.service.port }}/docs']
+  restartPolicy: Never
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "todo-chat-bot.fullname" . }}-test-frontend"
+  labels:
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "todo-chat-bot.fullname" . }}-frontend:{{ .Values.frontend.service.port }}']
+  restartPolicy: Never

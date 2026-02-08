@@ -1,0 +1,61 @@
+# -----------------------------------------------------------
+# Backend (FastAPI + Uvicorn)
+# -----------------------------------------------------------
+backend:
+  replicaCount: 1
+  image:
+    repository: todo-backend
+    tag: latest
+    pullPolicy: Never    # Use locally built images (minikube)
+  service:
+    type: NodePort
+    port: 8000
+    nodePort: 30800
+  env:
+    JWT_ALGORITHM: HS256
+    JWT_EXPIRATION_HOURS: "24"
+    CORS_ORIGINS: "http://localhost:3000,http://localhost:30300"
+  resources: {}
+
+# -----------------------------------------------------------
+# Frontend (Next.js)
+# -----------------------------------------------------------
+frontend:
+  replicaCount: 1
+  image:
+    repository: todo-frontend
+    tag: latest
+    pullPolicy: Never    # Use locally built images (minikube)
+  service:
+    type: NodePort
+    port: 3000
+    nodePort: 30300
+  env:
+    HOSTNAME: "0.0.0.0"
+    NEXT_PUBLIC_API_URL: "http://localhost:30800"
+  resources: {}
+
+# -----------------------------------------------------------
+# Secrets (base64-encoded at deploy time by the template)
+# -----------------------------------------------------------
+secrets:
+  DATABASE_URL: "postgresql://neondb_owner:npg_JH7AN0puabnK@ep-old-shape-ahlwj8f8-pooler.c-3.us-east-1.aws.neon.tech/neondb?sslmode=require"
+  JWT_SECRET: "your-super-secret-key-change-in-production"
+  OPENAI_API_KEY: "sk-placeholder-replace-with-real-key"
+  BETTER_AUTH_SECRET: "your-super-secret-key-change-in-production"
+
+# -----------------------------------------------------------
+# Shared settings
+# -----------------------------------------------------------
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

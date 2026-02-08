@@ -1,0 +1,14 @@
+Todo Chat Bot has been deployed!
+
+Backend (FastAPI):
+  NodePort: {{ .Values.backend.service.nodePort }}
+  Access:   http://localhost:{{ .Values.backend.service.nodePort }}
+  API Docs: http://localhost:{{ .Values.backend.service.nodePort }}/docs
+
+Frontend (Next.js):
+  NodePort: {{ .Values.frontend.service.nodePort }}
+  Access:   http://localhost:{{ .Values.frontend.service.nodePort }}
+
+If using minikube, run:
+  minikube service {{ include "todo-chat-bot.fullname" . }}-frontend --url
+  minikube service {{ include "todo-chat-bot.fullname" . }}-backend --url
