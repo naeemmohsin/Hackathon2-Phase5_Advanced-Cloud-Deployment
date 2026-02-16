@@ -1,0 +1,19 @@
+{{- if .Values.notificationConsumer.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "todo-chat-bot.fullname" . }}-notification-consumer
+  labels:
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: notification-consumer
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.notificationConsumer.port | default 8002 }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "todo-chat-bot.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: notification-consumer
+{{- end }}

@@ -14,6 +14,12 @@ passlib[bcrypt]>=1.7.4
 python-dotenv>=1.0.0
 pydantic-settings>=2.1.0
 
+# HTTP client for Dapr Pub/Sub
+httpx>=0.27.0
+
+# Structured JSON logging
+python-json-logger>=2.0.0
+
 # CORS and utilities
 python-multipart>=0.0.6
 email-validator>=2.1.0

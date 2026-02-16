@@ -1,0 +1,74 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default deny all ingress
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "todo-chat-bot.fullname" . }}-default-deny
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "todo-chat-bot.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+---
+# Allow ingress to backend from ingress controller
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "todo-chat-bot.fullname" . }}-allow-backend
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "todo-chat-bot.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: backend
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - port: 8000
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: frontend
+      ports:
+        - port: 8000
+---
+# Allow ingress to frontend from ingress controller
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "todo-chat-bot.fullname" . }}-allow-frontend
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "todo-chat-bot.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: frontend
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - port: 3000
+---
+# Allow consumers to receive from Dapr sidecar only
+{{- range $consumer := list "audit-consumer" "notification-consumer" "reminder-scheduler" }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "todo-chat-bot.fullname" $ }}-allow-{{ $consumer }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "todo-chat-bot.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: {{ $consumer }}
+  ingress:
+    - from:
+        - podSelector: {}    # Dapr sidecar is same pod
+      ports:
+        - port: {{ if eq $consumer "audit-consumer" }}8001{{ else if eq $consumer "notification-consumer" }}8002{{ else }}8003{{ end }}
+---
+{{- end }}
+{{- end }}

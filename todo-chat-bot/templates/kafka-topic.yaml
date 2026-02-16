@@ -1,0 +1,33 @@
+{{- if .Values.kafka.createTopics }}
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: task-events
+  namespace: {{ .Values.kafka.namespace | default "kafka" }}
+  labels:
+    strimzi.io/cluster: {{ .Values.kafka.clusterName | default "kafka-cluster" }}
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+spec:
+  partitions: {{ .Values.kafka.topicPartitions | default 3 }}
+  replicas: {{ .Values.kafka.topicReplicas | default 1 }}
+  config:
+    retention.ms: "604800000"
+    cleanup.policy: "delete"
+    max.message.bytes: "1048576"
+---
+apiVersion: kafka.strimzi.io/v1beta2
+kind: KafkaTopic
+metadata:
+  name: reminders
+  namespace: {{ .Values.kafka.namespace | default "kafka" }}
+  labels:
+    strimzi.io/cluster: {{ .Values.kafka.clusterName | default "kafka-cluster" }}
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+spec:
+  partitions: {{ .Values.kafka.topicPartitions | default 3 }}
+  replicas: {{ .Values.kafka.topicReplicas | default 1 }}
+  config:
+    retention.ms: "604800000"
+    cleanup.policy: "delete"
+    max.message.bytes: "1048576"
+{{- end }}

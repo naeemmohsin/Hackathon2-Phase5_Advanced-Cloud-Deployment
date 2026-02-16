@@ -1,0 +1,19 @@
+{{- if .Values.auditConsumer.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "todo-chat-bot.fullname" . }}-audit-consumer
+  labels:
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: audit-consumer
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.auditConsumer.port | default 8001 }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "todo-chat-bot.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: audit-consumer
+{{- end }}

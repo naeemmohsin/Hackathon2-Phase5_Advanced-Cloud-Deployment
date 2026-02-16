@@ -15,7 +15,13 @@ backend:
     JWT_ALGORITHM: HS256
     JWT_EXPIRATION_HOURS: "24"
     CORS_ORIGINS: "http://localhost:3000,http://localhost:30300"
-  resources: {}
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
 
 # -----------------------------------------------------------
 # Frontend (Next.js)
@@ -33,13 +39,20 @@ frontend:
   env:
     HOSTNAME: "0.0.0.0"
     NEXT_PUBLIC_API_URL: "http://localhost:30800"
-  resources: {}
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "300m"
+      memory: "256Mi"
 
 # -----------------------------------------------------------
 # Secrets (base64-encoded at deploy time by the template)
 # -----------------------------------------------------------
 secrets:
-  DATABASE_URL: "postgresql://neondb_owner:npg_JH7AN0puabnK@ep-old-shape-ahlwj8f8-pooler.c-3.us-east-1.aws.neon.tech/neondb?sslmode=require"
+  createFromValues: true    # Set to false in production (use pre-created K8s secrets)
+  DATABASE_URL: "postgresql://username:password@your-host.neon.tech/dbname?sslmode=require"
   JWT_SECRET: "your-super-secret-key-change-in-production"
   OPENAI_API_KEY: "sk-placeholder-replace-with-real-key"
   BETTER_AUTH_SECRET: "your-super-secret-key-change-in-production"
@@ -55,6 +68,112 @@ serviceAccount:
 
 nameOverride: ""
 fullnameOverride: ""
+
+# -----------------------------------------------------------
+# Kafka (Strimzi)
+# -----------------------------------------------------------
+kafka:
+  brokers: "kafka-cluster-kafka-bootstrap.kafka.svc.cluster.local:9092"
+  consumerGroup: "cg-default"
+  authType: "none"
+  disableTls: "true"
+  namespace: "kafka"
+  clusterName: "kafka-cluster"
+  createTopics: true
+  topicPartitions: 3
+  topicReplicas: 1
+
+# -----------------------------------------------------------
+# Dapr
+# -----------------------------------------------------------
+dapr:
+  enabled: true
+  pubsubName: "todo-pubsub"
+  logLevel: "info"
+
+# -----------------------------------------------------------
+# Audit Consumer
+# -----------------------------------------------------------
+auditConsumer:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: audit-consumer
+    tag: latest
+    pullPolicy: Never
+  port: 8001
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+
+# -----------------------------------------------------------
+# Notification Consumer
+# -----------------------------------------------------------
+notificationConsumer:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: notification-consumer
+    tag: latest
+    pullPolicy: Never
+  port: 8002
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+
+# -----------------------------------------------------------
+# Reminder Scheduler
+# -----------------------------------------------------------
+reminderScheduler:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: reminder-scheduler
+    tag: latest
+    pullPolicy: Never
+  port: 8003
+  pollIntervalSeconds: 30
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "256Mi"
+
+# -----------------------------------------------------------
+# Ingress (disabled for local development)
+# -----------------------------------------------------------
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  tls: []
+
+# -----------------------------------------------------------
+# Autoscaling (disabled for local development)
+# -----------------------------------------------------------
+autoscaling:
+  backend:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+# -----------------------------------------------------------
+# Network Policy (disabled for local development)
+# -----------------------------------------------------------
+networkPolicy:
+  enabled: false
 
 nodeSelector: {}
 tolerations: []

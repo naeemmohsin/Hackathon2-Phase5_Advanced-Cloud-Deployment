@@ -1,0 +1,22 @@
+{{- if .Values.dapr.enabled }}
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: {{ .Values.dapr.pubsubName | default "todo-pubsub" }}
+  labels:
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+spec:
+  type: pubsub.kafka
+  version: v1
+  metadata:
+    - name: brokers
+      value: {{ .Values.kafka.brokers | quote }}
+    - name: consumerGroup
+      value: {{ .Values.kafka.consumerGroup | default "cg-default" | quote }}
+    - name: authType
+      value: {{ .Values.kafka.authType | default "none" | quote }}
+    - name: disableTls
+      value: {{ .Values.kafka.disableTls | default "true" | quote }}
+    - name: maxMessageBytes
+      value: "1048576"
+{{- end }}

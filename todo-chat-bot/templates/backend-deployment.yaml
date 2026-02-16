@@ -16,7 +16,15 @@ spec:
       labels:
         {{- include "todo-chat-bot.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: backend
+      {{- if .Values.dapr.enabled }}
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "todo-backend"
+        dapr.io/app-port: {{ .Values.backend.service.port | default 8000 | quote }}
+        dapr.io/log-level: {{ .Values.dapr.logLevel | default "info" | quote }}
+      {{- end }}
     spec:
+      terminationGracePeriodSeconds: 30
       serviceAccountName: {{ include "todo-chat-bot.serviceAccountName" . }}
       containers:
         - name: backend
@@ -46,18 +54,27 @@ spec:
                 secretKeyRef:
                   name: {{ include "todo-chat-bot.fullname" . }}-secrets
                   key: OPENAI_API_KEY
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 30
           livenessProbe:
             httpGet:
-              path: /docs
-              port: http
-            initialDelaySeconds: 15
-            periodSeconds: 10
-          readinessProbe:
-            httpGet:
-              path: /docs
+              path: /health
               port: http
             initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 5
             periodSeconds: 5
+            failureThreshold: 3
           {{- with .Values.backend.resources }}
           resources:
             {{- toYaml . | nindent 12 }}

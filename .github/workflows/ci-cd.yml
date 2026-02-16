@@ -1,0 +1,183 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, "009-*"]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository_owner }}
+
+jobs:
+  # -------------------------------------------------------
+  # Job 1: Build and Test
+  # -------------------------------------------------------
+  build-and-test:
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.meta.outputs.sha }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js 18
+        uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Install frontend dependencies
+        run: cd frontend && npm ci
+
+      - name: Run frontend lint
+        run: cd frontend && npm run lint
+
+      - name: Set image tag
+        id: meta
+        run: echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build backend image
+        run: docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/todo-backend:${{ steps.meta.outputs.sha }} ./backend
+
+      - name: Build frontend image
+        run: docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/todo-frontend:${{ steps.meta.outputs.sha }} ./frontend
+
+      - name: Build audit-consumer image
+        run: docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/audit-consumer:${{ steps.meta.outputs.sha }} ./services/audit-consumer
+
+      - name: Build notification-consumer image
+        run: docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/notification-consumer:${{ steps.meta.outputs.sha }} ./services/notification-consumer
+
+      - name: Build reminder-scheduler image
+        run: docker build -t ${{ env.REGISTRY }}/${{ env.IMAGE_PREFIX }}/reminder-scheduler:${{ steps.meta.outputs.sha }} ./services/reminder-scheduler
+
+  # -------------------------------------------------------
+  # Job 2: Security Scan
+  # -------------------------------------------------------
+  security-scan:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build images for scanning
+        run: |
+          docker build -t todo-backend:scan ./backend
+          docker build -t todo-frontend:scan ./frontend
+          docker build -t audit-consumer:scan ./services/audit-consumer
+          docker build -t notification-consumer:scan ./services/notification-consumer
+          docker build -t reminder-scheduler:scan ./services/reminder-scheduler
+
+      - name: Install Trivy
+        run: |
+          sudo apt-get install -y wget apt-transport-https gnupg lsb-release
+          wget -qO - https://aquasecurity.github.io/trivy-repo/deb/public.key | gpg --dearmor | sudo tee /usr/share/keyrings/trivy.gpg > /dev/null
+          echo "deb [signed-by=/usr/share/keyrings/trivy.gpg] https://aquasecurity.github.io/trivy-repo/deb $(lsb_release -sc) main" | sudo tee /etc/apt/sources.list.d/trivy.list
+          sudo apt-get update
+          sudo apt-get install -y trivy
+
+      - name: Scan backend image
+        run: trivy image --exit-code 1 --severity CRITICAL todo-backend:scan
+
+      - name: Scan frontend image
+        run: trivy image --exit-code 1 --severity CRITICAL todo-frontend:scan
+
+      - name: Scan audit-consumer image
+        run: trivy image --exit-code 1 --severity CRITICAL audit-consumer:scan
+
+      - name: Scan notification-consumer image
+        run: trivy image --exit-code 1 --severity CRITICAL notification-consumer:scan
+
+      - name: Scan reminder-scheduler image
+        run: trivy image --exit-code 1 --severity CRITICAL reminder-scheduler:scan
+
+  # -------------------------------------------------------
+  # Job 3: Push Images (main branch only)
+  # -------------------------------------------------------
+  push-images:
+    runs-on: ubuntu-latest
+    needs: security-scan
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set image tag
+        id: meta
+        run: echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push all images
+        run: |
+          SERVICES="todo-backend:./backend todo-frontend:./frontend audit-consumer:./services/audit-consumer notification-consumer:./services/notification-consumer reminder-scheduler:./services/reminder-scheduler"
+          for entry in $SERVICES; do
+            SVC="${entry%%:*}"
+            CTX="${entry#*:}"
+            IMG="${REGISTRY}/${IMAGE_PREFIX}/${SVC}"
+            docker build -t "${IMG}:${{ steps.meta.outputs.sha }}" -t "${IMG}:latest" "${CTX}"
+            docker push "${IMG}:${{ steps.meta.outputs.sha }}"
+            docker push "${IMG}:latest"
+          done
+
+  # -------------------------------------------------------
+  # Job 4: Deploy (main branch only)
+  # -------------------------------------------------------
+  deploy:
+    runs-on: ubuntu-latest
+    needs: push-images
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: meta
+        run: echo "sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: "v3.14.0"
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > $HOME/.kube/config
+
+      - name: Deploy with Helm
+        run: |
+          SHA="${{ steps.meta.outputs.sha }}"
+          helm upgrade --install todo-chat-bot ./todo-chat-bot \
+            -f todo-chat-bot/values-production.yaml \
+            --set backend.image.tag=$SHA \
+            --set frontend.image.tag=$SHA \
+            --set auditConsumer.image.tag=$SHA \
+            --set notificationConsumer.image.tag=$SHA \
+            --set reminderScheduler.image.tag=$SHA
+
+      - name: Wait for rollout
+        run: |
+          kubectl rollout status deployment/todo-chat-bot-backend --timeout=120s
+          kubectl rollout status deployment/todo-chat-bot-frontend --timeout=120s

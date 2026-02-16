@@ -1,0 +1,27 @@
+{{- if .Values.dapr.enabled }}
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: {{ include "todo-chat-bot.fullname" . }}-resiliency
+  labels:
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+spec:
+  policies:
+    retries:
+      pubsubRetry:
+        policy: constant
+        duration: 5s
+        maxRetries: 3
+    circuitBreakers:
+      pubsubBreaker:
+        maxRequests: 1
+        interval: 10s
+        timeout: 30s
+        trip: consecutiveFailures > 3
+  targets:
+    components:
+      {{ .Values.dapr.pubsubName | default "todo-pubsub" }}:
+        inbound:
+          retry: pubsubRetry
+          circuitBreaker: pubsubBreaker
+{{- end }}

@@ -1,13 +1,25 @@
+# ---- Stage 1: Builder ----
+FROM python:3.11-slim-bookworm AS builder
+
+WORKDIR /build
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# ---- Stage 2: Runtime ----
 FROM python:3.11-slim-bookworm
+
+# Create non-root user
+RUN groupadd -r appuser && useradd -r -g appuser -u 1001 appuser
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Copy only installed packages from builder
+COPY --from=builder /install /usr/local
 
-COPY . .
+# Copy application code
+COPY ./app ./app
 
-RUN adduser --system --uid 1001 appuser
+# Switch to non-root
 USER appuser
 
 EXPOSE 8000

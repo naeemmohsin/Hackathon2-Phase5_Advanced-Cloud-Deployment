@@ -2,5 +2,5 @@ apiVersion: v2
 name: todo-chat-bot
 description: A full-stack Todo Chat Bot app with FastAPI backend and Next.js frontend
 type: application
-version: 0.1.0
+version: 0.2.0
 appVersion: "1.0.0"

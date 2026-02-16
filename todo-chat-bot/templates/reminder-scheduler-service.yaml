@@ -1,0 +1,19 @@
+{{- if .Values.reminderScheduler.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "todo-chat-bot.fullname" . }}-reminder-scheduler
+  labels:
+    {{- include "todo-chat-bot.labels" . | nindent 4 }}
+    app.kubernetes.io/component: reminder-scheduler
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.reminderScheduler.port | default 8003 }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "todo-chat-bot.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: reminder-scheduler
+{{- end }}

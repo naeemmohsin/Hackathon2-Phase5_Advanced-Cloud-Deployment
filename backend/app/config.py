@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     # OpenAI API Key for AI Agent
     openai_api_key: Optional[str] = None
 
+    # Dapr Pub/Sub Configuration
+    dapr_http_port: int = 3500
+    dapr_pubsub_name: str = "todo-pubsub"
+    dapr_pubsub_topic: str = "task-events"
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Parse CORS origins from comma-separated string."""

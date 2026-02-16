@@ -1,0 +1,114 @@
+# Production overrides — layer on top of values.yaml
+# Usage: helm upgrade --install todo-chat-bot ./todo-chat-bot -f todo-chat-bot/values-production.yaml
+
+backend:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/OWNER/todo-backend
+    tag: ""    # Set by CI/CD via --set backend.image.tag=$SHA
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP    # Behind ingress, not NodePort
+  resources:
+    requests:
+      cpu: "200m"
+      memory: "256Mi"
+    limits:
+      cpu: "1000m"
+      memory: "1Gi"
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/OWNER/todo-frontend
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+auditConsumer:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/OWNER/audit-consumer
+    tag: ""
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+notificationConsumer:
+  replicaCount: 2
+  image:
+    repository: ghcr.io/OWNER/notification-consumer
+    tag: ""
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+
+reminderScheduler:
+  replicaCount: 1    # Singleton scheduler
+  image:
+    repository: ghcr.io/OWNER/reminder-scheduler
+    tag: ""
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "300m"
+      memory: "256Mi"
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: todo.example.com
+      paths:
+        - path: /api
+          pathType: Prefix
+          service: backend
+          port: 8000
+        - path: /
+          pathType: Prefix
+          service: frontend
+          port: 3000
+  tls:
+    - secretName: todo-tls
+      hosts:
+        - todo.example.com
+
+autoscaling:
+  backend:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+
+secrets:
+  createFromValues: false    # Secrets pre-created in cluster
+
+kafka:
+  topicReplicas: 3    # HA in production
